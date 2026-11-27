@@ -137,7 +137,7 @@ FROM dbo.entregas e
 JOIN dbo.ciudades ci ON ci.id_ciudad = e.id_ciudad
 WHERE e.estado <> 'Entregado'
 GROUP BY ci.ciudad
-ORDER BY pendientes + reprogramadas DESC
+ORDER BY COUNT(*) DESC
 ```
 
 **¿Por qué motivos se han reprogramado entregas?**
