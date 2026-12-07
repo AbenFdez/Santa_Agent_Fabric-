@@ -2,7 +2,26 @@
 
 # Santa Agent on Fabric
 
-Agente de datos de Microsoft Fabric que ayuda a Papá Noel a repartir los regalos. Workspace **Santa_Agent**, lakehouse **Santa_LH** (datos ficticios generados con un notebook).
+Agente de datos de **Microsoft Fabric** que ayuda a Papá Noel a repartir los regalos de la Nochebuena de 2026. Se le pregunta en español y responde con datos: qué ha pedido cada niño, quién ha sido bueno o travieso, qué regalos faltan en el taller, en qué orden se reparte, si el trineo puede con la carga y cómo van las entregas.
+
+![Workspace Santa_Agent](img/workspace_completo.png)
+
+| Pieza | Qué es |
+|---|---|
+| Workspace `Santa_Agent` | En una capacidad Fabric F2 |
+| Lakehouse `Santa_LH` | 6 tablas Delta con datos ficticios: ciudades, ninos, regalos, cartas, renos y entregas |
+| Notebook `01_cargar_datos` | Genera y carga los datos ([`notebooks/01_cargar_datos.py`](notebooks/01_cargar_datos.py)) |
+| Data agent `Santa_Agent_IA` | Instrucciones, descripción de la fuente y 9 consultas de ejemplo ([`example_queries.json`](example_queries.json)) |
+
+**Resultado:** 12 de 12 preguntas de prueba correctas, incluidas 2 sin consulta de ejemplo.
+
+### Cómo reproducirlo (unos 15 minutos)
+
+1. Requisitos: capacidad Fabric **F2 o superior** y los ajustes de tenant de Data agent y Copilot activados.
+2. Crea un workspace y un lakehouse; ejecuta el notebook (paso 0).
+3. Crea el Data agent, añade el lakehouse y marca las 6 tablas (paso 1).
+4. Pega las instrucciones (pasos 2 y 3) e importa `example_queries.json` con **Import from JSON** (paso 4).
+5. Pruébalo con las preguntas del paso 5 y publícalo (paso 6).
 
 ## 0. Cargar los datos
 
@@ -86,6 +105,8 @@ Une siempre por los id_. Para el peso de una entrega, une entregas.id_regalo_ped
 ![Data source instructions](img/06_data_source_instructions.png)
 
 ## 4. Consultas de ejemplo
+
+> Atajo: **Example queries → Import from JSON** con [`example_queries.json`](example_queries.json) carga las 9 de golpe (formato: `{"pregunta": "SQL"}`). Ojo: en T-SQL un alias solo se puede usar en `ORDER BY` si va solo, no dentro de una expresión.
 
 En el Explorer, pestaña **Setup → Example queries → Add**. Una por fila: la pregunta en *Question* y el SQL en *SQL query*. Todas están probadas contra los datos.
 
@@ -196,21 +217,78 @@ SELECT
     WHERE e.tipo = 'Regalo' AND e.estado <> 'Entregado') AS kilos_pendientes
 ```
 
-## 5. Preguntas de prueba y respuestas esperadas
+## 5. Preguntas de prueba
 
-| Pregunta | Respuesta esperada |
-|---|---|
-| ¿Qué regalos tienen menos stock del que se ha pedido? | 8 regalos; los que más faltan: Bloques de construcción y Peluche de oso (5 cada uno) |
-| ¿Cuál es la primera parada del reparto? | Auckland: 35 regalos, 56,2 kg |
-| ¿Qué ha pedido el niño con id 42? | Olivia, 4 años, Lisboa, traviesa: Enciclopedia infantil y Coche teledirigido (recibirá carbón) |
-| ¿Cuál es el regalo más pedido? | Ajedrez, 115 veces |
-| ¿Por qué se han reprogramado entregas? | Niño despierto (32), Niebla densa (27), Chimenea demasiado estrecha (26), Dirección incorrecta (19), Perro despierto (16) |
-| ¿Qué continente lleva mejor el reparto? | África, 68,8 % entregado |
-| ¿Puede el trineo con lo pendiente? | Sí: 1.840 kg de capacidad (sin Vixen, resfriada) frente a 662,4 kg pendientes |
-| ¿Cuántos niños hay en Seúl? | 66: 33 buenos y 33 traviesos |
+| Pregunta | Respuesta esperada | Agente |
+|---|---|---|
+| ¿Cuál es la primera parada del reparto? | Auckland: 35 regalos, 56,2 kg | ✅ |
+| ¿Qué ha pedido el niño con id 42? | Olivia, 4 años, Lisboa, traviesa: Enciclopedia infantil y Coche teledirigido (recibirá carbón) | ✅ |
+| ¿Cuál es el regalo más pedido? | Ajedrez, 115 veces | ✅ |
+| ¿Qué regalos tienen menos stock del que se ha pedido? | 11 regalos; los que más faltan: Bloques de construcción y Peluche de oso (5 cada uno) | ✅ |
+| ¿Puede el trineo con lo pendiente? | Sí: 1.840 kg de capacidad (sin Vixen, resfriado) frente a 662,4 kg pendientes | ✅ |
+| ¿Qué continente lleva mejor el reparto? | África, 68,8 % (130 entregadas, 52 pendientes, 7 reprogramadas) | ✅ |
+| ¿Hay alguna ciudad con más traviesos que buenos? *(sin ejemplo)* | Solo Lagos: 26 traviesos, 23 buenos | ✅ |
+| ¿Cuántos niños hay en Seúl? *(sin ejemplo)* | 66 (33 buenos y 33 traviesos) | ✅ |
+| ¿Por qué se han reprogramado entregas? | Niño despierto (32), Niebla densa (27), Chimenea demasiado estrecha (26), Dirección incorrecta (19), Perro despierto (16) | |
 
-Preguntas para la demo: "¿Hay alguna ciudad con más traviesos que buenos?", "¿Qué elfo tiene más regalos con falta de stock?", "Dame las 3 ciudades con más entregas pendientes".
+### Demo: respuestas del agente
+
+**¿Cuál es la primera parada del reparto?**
+
+![Primera parada](img/07_test_primera_parada.png)
+
+**¿Qué ha pedido el niño con id 42?**: aplica sola la regla del carbón.
+
+![Niño 42](img/08_test_nino_42.png)
+
+**¿Cuál es el regalo más pedido?**
+
+![Regalo más pedido](img/09_test_regalo_mas_pedido.png)
+
+**¿Qué regalos tienen menos stock del que se ha pedido?** (respuesta ampliada)
+
+![Stock insuficiente](img/10_test_stock_insuficiente.png)
+
+**¿Puede el trineo con los renos disponibles cargar todos los regalos pendientes?**: calcula hasta el margen que sobra.
+
+![Trineo](img/11_test_trineo.png)
+
+**¿Qué continente lleva mejor el reparto?**
+
+![Continente](img/12_test_continente.png)
+
+**Lagos y Seúl**: dos preguntas sin consulta de ejemplo, resueltas por el agente.
+
+![Lagos y Seúl](img/13_test_lagos_seul.png)
+
+**¿Cuál es la primera parada del reparto y cuántos kilos de regalos lleva?**
+
+![Auckland](img/14_test_auckland_kilos.png)
 
 ## 6. Publicar
 
-Prueba las preguntas en el chat del agente y, cuando estén bien, pulsa **Publish** y añade una descripción. Después se puede usar desde Copilot en Power BI, Teams o Microsoft Copilot Studio.
+1. Pulsa **Publish** y añade la descripción:
+
+```text
+Santa Agent es el asistente de logística del Polo Norte para la Nochebuena de 2026. Responde en español a preguntas sobre las cartas de los niños y los regalos que han pedido, la lista de buenos y traviesos, el inventario del taller de los elfos (stock frente a demanda), el orden de reparto por ciudades con regalos y kilos por parada, la capacidad del trineo según los renos disponibles, y el estado de las entregas (entregadas, pendientes y reprogramadas con su incidencia). Usa el lakehouse Santa_LH con datos ficticios.
+```
+
+2. **Also publish to Microsoft Copilot** es opcional: requiere licencia de Microsoft 365 Copilot. Sin ella, el agente publicado se usa desde Fabric (selector **Draft → Published**) y se comparte con **Share**.
+
+## 7. Costes y limpieza
+
+- La capacidad F2 cobra por hora mientras está activa: **páusala en Azure** (recurso de la capacidad → **Pause**) cuando no la uses. Con la capacidad pausada, el agente no responde.
+- Para borrarlo todo, elimina el workspace `Santa_Agent`.
+
+## Estructura del repo
+
+```
+├── README.md
+├── example_queries.json        # 9 consultas de ejemplo para Import from JSON
+├── notebooks/
+│   └── 01_cargar_datos.py      # genera y carga los datos ficticios
+└── img/                        # logo y capturas paso a paso
+```
+
+---
+🎄 Datos 100 % ficticios. Ningún reno resfriado ha sido maltratado en la elaboración de este proyecto.
